@@ -12,7 +12,7 @@
   const ANIX_UA = 'AniXartApp/9.0 (Android 14; Mobile)';
 
   const state = {
-    serverUrl: localStorage.getItem('anix_server_url') || 'https://anix-sync-server.onrender.com',
+    serverUrl: localStorage.getItem('anix_server_url') || 'https://onrender.com',
     token: localStorage.getItem('anix_token') || null,
     profile: JSON.parse(localStorage.getItem('anix_profile') || 'null'),
     cid: localStorage.getItem('anix_cid') || ('tg_' + Math.random().toString(36).slice(2, 14) + Date.now().toString(36)),
@@ -32,7 +32,6 @@
 
   const $ = (id) => document.getElementById(id);
 
-  // ── Запросы к API AniXart через наш прозрачный прокси ────────────
   async function anixFetch(path, { method = 'GET', body = null, query = {} } = {}) {
     const url = new URL(ANIX_HOST + path);
     if (state.token) url.searchParams.set('token', state.token);
@@ -52,7 +51,6 @@
     return res.json();
   }
 
-  // ── Навигация по вкладкам ────────────────────────────────────────
   function switchTab(tabId) {
     document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
@@ -64,7 +62,6 @@
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  // ── Авторизация и Профиль AniXart ────────────────────────────────
   function renderAuth() {
     $('input-server-url').value = state.serverUrl;
     if (state.token && state.profile) {
@@ -118,19 +115,12 @@
     }
   });
 
-  // ── Каталог и Поиск ──────────────────────────────────────────────
   async function loadCatalog(mode = 'popular', queryText = '') {
     $('loader').classList.remove('hidden');
     $('anime-grid').innerHTML = '';
     try {
       let data;
       if (mode === 'search' && queryText) {
-        data = await anixFetch('/search/releases/0', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: null
-        }).catch(() => null);
-        // Fallback через GET-поиск
         const proxyUrl = `${state.serverUrl.replace(/\/$/, '')}/proxy?url=${encodeURIComponent(`${ANIX_HOST}/search/releases/0${state.token ? '?token=' + state.token : ''}`)}`;
         const r = await fetch(proxyUrl, {
           method: 'POST',
@@ -185,7 +175,6 @@
     if (q) loadCatalog('search', q);
   });
 
-  // ── Страница релиза и Выбор серии ────────────────────────────────
   $('btn-back-home').addEventListener('click', () => switchTab('tab-home'));
 
   async function openRelease(releaseId, autoSelect = null) {
@@ -249,192 +238,213 @@
       `;
       div.onclick = () => playEpisode(ep, true);
       $('episodes-list').appendChild(div);
-});
-if (autoSelect?.episodePos != null) {
-const found = state.episodes.find(e => e.position === autoSelect.episodePos);
-if (found) playEpisode(found, false);
-}
-}
-// ── Запуск видео и парсинг прямых ссылок ─────────────────────────
-async function resolveStream(epUrl) {
-const cleanUrl = epUrl.startsWith('//') ? 'https:' + epUrl : epUrl;
-const proxyPage = ${state.serverUrl.replace(/\/$/, '')}/proxy?url=${encodeURIComponent(cleanUrl)};
-try {
-const html = await (await fetch(proxyPage)).text();
-// Поиск m3u8 / mp4 в коде плеера
-const m3u8Match = html.match(/(https?:)?//[^"'\s\]+.m3u8[^"'\s\]*/i);
-if (m3u8Match) {
-const link = m3u8Match[0].startsWith('//') ? 'https:' + m3u8Match[0] : m3u8Match[0];
-return { type: 'hls', url: link };
-}
-} catch (_) {}
-// Fallback на встроенный iframe плеера
-return { type: 'iframe', url: cleanUrl };
-}
-async function playEpisode(ep, broadcastToRoom = true) {
-state.currentEpisode = ep;
-document.querySelectorAll('.ep-item').forEach(el => el.classList.toggle('active', Number(el.dataset.pos) === ep.position));
-$('player-wrapper').classList.remove('hidden');
-$('now-playing-title').textContent = ${state.currentRelease.title_ru} — ${ep.name || ('Серия ' + ep.position)};
-const video = $('video-player');
-const iframe = $('iframe-player');
-if (state.hls) { state.hls.destroy(); state.hls = null; }
-const stream = await resolveStream(ep.url);
-if (stream.type === 'hls') {
-iframe.classList.add('hidden');
-iframe.src = '';
-video.classList.remove('hidden');
-if (Hls.isSupported()) {
-state.hls = new Hls();
-state.hls.loadSource(stream.url);
-state.hls.attachMedia(video);
-} else {
-video.src = stream.url;
-}
-video.play().catch(() => {});
-} else {
-video.pause();
-video.classList.add('hidden');
-iframe.classList.remove('hidden');
-iframe.src = stream.url;
-}
-// Отметка в статистике официального аккаунта AniXart
-if (state.token) {
-anixFetch(/episode/watch/${state.currentRelease.id}/${state.currentSourceId}/${ep.position}).catch(() => {});
-anixFetch(/history/add/${state.currentRelease.id}/${state.currentSourceId}/${ep.position}).catch(() => {});
-}
-// Если мы хост в комнате — рассылаем серию всем участникам
-if (broadcastToRoom && state.room && state.ws?.readyState === 1) {
-const dubObj = state.dubbers.find(d => d.id === state.currentDubberId);
-const srcObj = state.sources.find(s => s.id === state.currentSourceId);
-wsSend({
-t: 'media',
-media: {
-releaseId: state.currentRelease.id,
-title: state.currentRelease.title_ru || state.currentRelease.title_original,
-dubberId: state.currentDubberId,
-dubberName: dubObj?.name || '',
-sourceId: state.currentSourceId,
-sourceName: srcObj?.name || '',
-episodePos: ep.position,
-episodeName: ep.name || ''
-},
-pos: 0,
-play: true
-});
-}
-}
-// ── Синхронизация плеера (Watch Together) ────────────────────────
-const videoEl = $('video-player');
-videoEl.addEventListener('play', () => {
-if (!state.isApplyingRemote && state.room) wsSend({ t: 'play', pos: videoEl.currentTime, ts: Date.now() });
-});
-videoEl.addEventListener('pause', () => {
-if (!state.isApplyingRemote && state.room) wsSend({ t: 'pause', pos: videoEl.currentTime });
-});
-videoEl.addEventListener('seeked', () => {
-if (!state.isApplyingRemote && state.room) wsSend({ t: 'seek', pos: videoEl.currentTime });
-});
-videoEl.addEventListener('canplay', () => {
-if (state.room) wsSend({ t: 'ready', ready: true });
-});
-function wsSend(obj) {
-if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify(obj));
-}
-function connectRoom(action, code = null) {
-if (state.ws) state.ws.close();
-const wsUrl = state.serverUrl.replace(/^http/, 'ws').replace(//$/, '');
-const ws = new WebSocket(wsUrl);
-state.ws = ws;
-const userName = state.profile?.login || tg?.initDataUnsafe?.user?.first_name || 'Гость';
-ws.onopen = () => {
-$('ws-dot').classList.remove('offline');
-if (action === 'create') wsSend({ t: 'create', cid: state.cid, name: userName });
-if (action === 'join') wsSend({ t: 'join', cid: state.cid, name: userName, code });
-};
-ws.onclose = () => $('ws-dot').classList.add('offline');
-ws.onmessage = (ev) => {
-const msg = JSON.parse(ev.data);
-if (msg.t === 'welcome') {
-state.room = { code: msg.code, mid: msg.mid, host: msg.host };
-$('room-bar').classList.remove('hidden');
-$('room-code-display').textContent = msg.code;
-$('room-lobby').classList.add('hidden');
-$('room-active-panel').classList.remove('hidden');
-renderMembers(msg.members, msg.host);
-msg.chat?.forEach(c => appendChat(c.name, c.text));
-if (msg.media) {
-openRelease(msg.media.releaseId, msg.media);
-}
-}
-if (msg.t === 'members') {
-if (state.room) state.room.host = msg.host;
-renderMembers(msg.members, msg.host);
-}
-if (msg.t === 'state') {
-if (msg.reason === 'media' && msg.media) {
-openRelease(msg.media.releaseId, msg.media);
-return;
-}
-state.isApplyingRemote = true;
-if (Math.abs(videoEl.currentTime - msg.pos) > 1.5) videoEl.currentTime = msg.pos;
-if (msg.playing && videoEl.paused) videoEl.play().catch(() => {});
-if (!msg.playing && !videoEl.paused) videoEl.pause();
-setTimeout(() => { state.isApplyingRemote = false; }, 250);
-}
-if (msg.t === 'chat') appendChat(msg.name, msg.text);
-if (msg.t === 'error') alert(msg.message);
-};
-}
-function renderMembers(members, hostMid) {
-$('room-members-count').textContent = ${members.length} чел.;
-$('members-list').innerHTML = members.map(m => <div class="member-item"> <span>${m.name} ${m.mid === hostMid ? '👑' : ''}</span> <span style="color:${m.connected ? '#4caf50' : '#888'}">${m.connected ? 'В сети' : 'Офлайн'}</span> </div>).join('');
-}
-function appendChat(name, text) {
-const div = document.createElement('div');
-div.className = 'chat-msg';
-div.innerHTML = <strong>${name}:</strong> ${text};
-$('chat-messages').appendChild(div);
-$('chat-messages').scrollTop = $('chat-messages').scrollHeight;
-}
-$('btn-create-room').addEventListener('click', () => connectRoom('create'));
-$('btn-join-room').addEventListener('click', () => {
-const code = $('input-room-code').value.trim().toUpperCase();
-if (code) connectRoom('join', code);
-});
-$('btn-leave-room').addEventListener('click', () => {
-wsSend({ t: 'leave' });
-state.ws?.close();
-state.room = null;
-$('room-bar').classList.add('hidden');
-$('room-lobby').classList.remove('hidden');
-$('room-active-panel').classList.add('hidden');
-});
-$('btn-invite-tg').addEventListener('click', () => {
-if (!state.room) return;
-const inviteUrl = ${BOT_LINK}?startapp=room_${state.room.code};
-const shareLink = https://t.me{encodeURIComponent(inviteUrl)}&text=${encodeURIComponent('Заходи смотреть аниме вместе!')};
-if (tg) tg.openTelegramLink(shareLink);
-else window.open(shareLink, '_blank');
-});
-$('chk-guests-control').addEventListener('change', (e) => {
-wsSend({ t: 'settings', guestsCanControl: e.target.checked });
-});
-$('chat-form').addEventListener('submit', (e) => {
-e.preventDefault();
-const text = $('chat-input').value.trim();
-if (text) {
-wsSend({ t: 'chat', text });
-$('chat-input').value = '';
-}
-});
-// ── Старт приложения и проверка приглашения из ссылки Telegram ──
-renderAuth();
-loadCatalog('popular');
-const startParam = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('startapp');
-if (startParam && startParam.startsWith('room_')) {
-const code = startParam.replace('room_', '').toUpperCase();
-switchTab('tab-room');
-connectRoom('join', code);
-}
+    });
+
+    if (autoSelect?.episodePos != null) {
+      const found = state.episodes.find(e => e.position === autoSelect.episodePos);
+      if (found) playEpisode(found, false);
+    }
+  }
+  async function resolveStream(epUrl) {
+    const cleanUrl = epUrl.startsWith('//') ? 'https:' + epUrl : epUrl;
+    const proxyPage = `${state.serverUrl.replace(/\/$/, '')}/proxy?url=${encodeURIComponent(cleanUrl)}`;
+    try {
+      const html = await (await fetch(proxyPage)).text();
+      const m3u8Match = html.match(/(https?:)?\/\/[^"'\s\\]+\.m3u8[^"'\s\\]*/i);
+      if (m3u8Match) {
+        const link = m3u8Match[0].startsWith('//') ? 'https:' + m3u8Match[0] : m3u8Match[0];
+        return { type: 'hls', url: link };
+      }
+    } catch (_) {}
+    return { type: 'iframe', url: cleanUrl };
+  }
+
+  async function playEpisode(ep, broadcastToRoom = true) {
+    state.currentEpisode = ep;
+    document.querySelectorAll('.ep-item').forEach(el => el.classList.toggle('active', Number(el.dataset.pos) === ep.position));
+
+    $('player-wrapper').classList.remove('hidden');
+    $('now-playing-title').textContent = `${state.currentRelease.title_ru} — ${ep.name || ('Серия ' + ep.position)}`;
+
+    const video = $('video-player');
+    const iframe = $('iframe-player');
+    if (state.hls) { state.hls.destroy(); state.hls = null; }
+
+    const stream = await resolveStream(ep.url);
+    if (stream.type === 'hls') {
+      iframe.classList.add('hidden');
+      iframe.src = '';
+      video.classList.remove('hidden');
+      if (Hls.isSupported()) {
+        state.hls = new Hls();
+        state.hls.loadSource(stream.url);
+        state.hls.attachMedia(video);
+      } else {
+        video.src = stream.url;
+      }
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+      video.classList.add('hidden');
+      iframe.classList.remove('hidden');
+      iframe.src = stream.url;
+    }
+
+    if (state.token) {
+      anixFetch(`/episode/watch/${state.currentRelease.id}/${state.currentSourceId}/${ep.position}`).catch(() => {});
+      anixFetch(`/history/add/${state.currentRelease.id}/${state.currentSourceId}/${ep.position}`).catch(() => {});
+    }
+
+    if (broadcastToRoom && state.room && state.ws?.readyState === 1) {
+      const dubObj = state.dubbers.find(d => d.id === state.currentDubberId);
+      const srcObj = state.sources.find(s => s.id === state.currentSourceId);
+      wsSend({
+        t: 'media',
+        media: {
+          releaseId: state.currentRelease.id,
+          title: state.currentRelease.title_ru || state.currentRelease.title_original,
+          dubberId: state.currentDubberId,
+          dubberName: dubObj?.name || '',
+          sourceId: state.currentSourceId,
+          sourceName: srcObj?.name || '',
+          episodePos: ep.position,
+          episodeName: ep.name || ''
+        },
+        pos: 0,
+        play: true
+      });
+    }
+  }
+
+  const videoEl = $('video-player');
+  videoEl.addEventListener('play', () => {
+    if (!state.isApplyingRemote && state.room) wsSend({ t: 'play', pos: videoEl.currentTime, ts: Date.now() });
+  });
+  videoEl.addEventListener('pause', () => {
+    if (!state.isApplyingRemote && state.room) wsSend({ t: 'pause', pos: videoEl.currentTime });
+  });
+  videoEl.addEventListener('seeked', () => {
+    if (!state.isApplyingRemote && state.room) wsSend({ t: 'seek', pos: videoEl.currentTime });
+  });
+  videoEl.addEventListener('canplay', () => {
+    if (state.room) wsSend({ t: 'ready', ready: true });
+  });
+
+  function wsSend(obj) {
+    if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify(obj));
+  }
+
+  function connectRoom(action, code = null) {
+    if (state.ws) state.ws.close();
+    const wsUrl = state.serverUrl.replace(/^http/, 'ws').replace(/\/$/, '');
+    const ws = new WebSocket(wsUrl);
+    state.ws = ws;
+
+    const userName = state.profile?.login || tg?.initDataUnsafe?.user?.first_name || 'Гость';
+
+    ws.onopen = () => {
+      $('ws-dot').classList.remove('offline');
+      if (action === 'create') wsSend({ t: 'create', cid: state.cid, name: userName });
+      if (action === 'join') wsSend({ t: 'join', cid: state.cid, name: userName, code });
+    };
+
+    ws.onclose = () => $('ws-dot').classList.add('offline');
+
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.t === 'welcome') {
+        state.room = { code: msg.code, mid: msg.mid, host: msg.host };
+        $('room-bar').classList.remove('hidden');
+        $('room-code-display').textContent = msg.code;
+        $('room-lobby').classList.add('hidden');
+        $('room-active-panel').classList.remove('hidden');
+        renderMembers(msg.members, msg.host);
+        msg.chat?.forEach(c => appendChat(c.name, c.text));
+        if (msg.media) {
+          openRelease(msg.media.releaseId, msg.media);
+        }
+      }
+      if (msg.t === 'members') {
+        if (state.room) state.room.host = msg.host;
+        renderMembers(msg.members, msg.host);
+      }
+      if (msg.t === 'state') {
+        if (msg.reason === 'media' && msg.media) {
+          openRelease(msg.media.releaseId, msg.media);
+          return;
+        }
+        state.isApplyingRemote = true;
+        if (Math.abs(videoEl.currentTime - msg.pos) > 1.5) videoEl.currentTime = msg.pos;
+        if (msg.playing && videoEl.paused) videoEl.play().catch(() => {});
+        if (!msg.playing && !videoEl.paused) videoEl.pause();
+        setTimeout(() => { state.isApplyingRemote = false; }, 250);
+      }
+      if (msg.t === 'chat') appendChat(msg.name, msg.text);
+      if (msg.t === 'error') alert(msg.message);
+    };
+  }
+
+  function renderMembers(members, hostMid) {
+    $('room-members-count').textContent = `${members.length} чел.`;
+    $('members-list').innerHTML = members.map(m => `
+      <div class="member-item">
+        <span>${m.name} ${m.mid === hostMid ? '👑' : ''}</span>
+        <span style="color:${m.connected ? '#4caf50' : '#888'}">${m.connected ? 'В сети' : 'Офлайн'}</span>
+      </div>
+    `).join('');
+  }
+
+  function appendChat(name, text) {
+    const div = document.createElement('div');
+    div.className = 'chat-msg';
+    div.innerHTML = `<strong>${name}:</strong> ${text}`;
+    $('chat-messages').appendChild(div);
+    $('chat-messages').scrollTop = $('chat-messages').scrollHeight;
+  }
+
+  $('btn-create-room').addEventListener('click', () => connectRoom('create'));
+  $('btn-join-room').addEventListener('click', () => {
+    const code = $('input-room-code').value.trim().toUpperCase();
+    if (code) connectRoom('join', code);
+  });
+
+  $('btn-leave-room').addEventListener('click', () => {
+    wsSend({ t: 'leave' });
+    state.ws?.close();
+    state.room = null;
+    $('room-bar').classList.add('hidden');
+    $('room-lobby').classList.remove('hidden');
+    $('room-active-panel').classList.add('hidden');
+  });
+
+  $('btn-invite-tg').addEventListener('click', () => {
+    if (!state.room) return;
+    const inviteUrl = `${BOT_LINK}?startapp=room_${state.room.code}`;
+    const shareLink = `https://t.me{encodeURIComponent(inviteUrl)}&text=${encodeURIComponent('Заходи смотреть аниме вместе!')}`;
+    if (tg) tg.openTelegramLink(shareLink);
+    else window.open(shareLink, '_blank');
+  });
+
+  $('chk-guests-control').addEventListener('change', (e) => {
+    wsSend({ t: 'settings', guestsCanControl: e.target.checked });
+  });
+
+  $('chat-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('chat-input').value.trim();
+    if (text) {
+      wsSend({ t: 'chat', text });
+      $('chat-input').value = '';
+    }
+  });
+
+  renderAuth();
+  loadCatalog('popular');
+
+  const startParam = tg?.initDataUnsafe?.start_param || new URLSearchParams(location.search).get('startapp');
+  if (startParam && startParam.startsWith('room_')) {
+    const code = startParam.replace('room_', '').toUpperCase();
+    switchTab('tab-room');
+    connectRoom('join', code);
+  }
 })();
