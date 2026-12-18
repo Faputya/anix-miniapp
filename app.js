@@ -420,7 +420,7 @@
   $('btn-invite-tg').addEventListener('click', () => {
     if (!state.room) return;
     const inviteUrl = `${BOT_LINK}?startapp=room_${state.room.code}`;
-    const shareLink = 'https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent('Заходи смотреть аниме вместе!')}`;
+    const shareLink = `https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent('Заходи смотреть аниме вместе!')}`;
     if (tg) tg.openTelegramLink(shareLink);
     else window.open(shareLink, '_blank');
   });
