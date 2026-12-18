@@ -1,1 +1,159 @@
-<h1>AniXFlow Mini App</h1>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AniXFlow Watch Together</title>
+  <script src="https://telegram.org"></script>
+  <script src="https://jsdelivr.net"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Шапка комнаты (появляется при входе в комнату) -->
+    <header id="room-bar" class="room-bar hidden">
+      <div class="room-info">
+        <span class="room-dot" id="ws-dot"></span>
+        <span>Комната: <strong id="room-code-display">----</strong></span>
+        <span class="room-count" id="room-members-count">1 чел.</span>
+      </div>
+      <div class="room-actions">
+        <button id="btn-invite-tg" class="btn-sm btn-accent">Позвать</button>
+        <button id="btn-leave-room" class="btn-sm btn-danger">Выйти</button>
+      </div>
+    </header>
+
+    <!-- Основной контент вкладок -->
+    <main id="main-content">
+      <!-- Вкладка 1: Каталог и Поиск -->
+      <section id="tab-home" class="tab-view active">
+        <div class="search-box">
+          <input type="search" id="search-input" placeholder="Поиск аниме в AniXart..." autocomplete="off" />
+          <button id="btn-search">Найти</button>
+        </div>
+        <div class="chips">
+          <button class="chip active" data-filter="popular">Популярное</button>
+          <button class="chip" data-filter="ongoing">Онгоинги</button>
+          <button class="chip" data-filter="bookmarks" id="chip-bookmarks" style="display:none;">Мои закладки</button>
+        </div>
+        <div id="anime-grid" class="anime-grid"></div>
+        <div id="loader" class="loader hidden">Загрузка...</div>
+      </section>
+
+      <!-- Вкладка 2: Страница релиза и Плеер -->
+      <section id="tab-release" class="tab-view">
+        <button id="btn-back-home" class="back-btn">← Назад к списку</button>
+        
+        <!-- Блок видеоплеера -->
+        <div id="player-wrapper" class="player-wrapper hidden">
+          <div class="video-container">
+            <video id="video-player" playsinline controls></video>
+            <iframe id="iframe-player" class="hidden" allowfullscreen frameborder="0"></iframe>
+          </div>
+          <div class="player-meta">
+            <div id="now-playing-title" class="now-playing">Выберите серию</div>
+            <div class="quality-row" id="quality-buttons"></div>
+          </div>
+        </div>
+
+        <!-- Инфо о релизе -->
+        <div id="release-header" class="release-header"></div>
+
+        <!-- Выбор озвучки и источника -->
+        <div class="selectors">
+          <select id="select-dubber"><option value="">Загрузка озвучек...</option></select>
+          <select id="select-source"><option value="">Источник...</option></select>
+        </div>
+
+        <!-- Список серий -->
+        <div id="episodes-list" class="episodes-list"></div>
+      </section>
+
+      <!-- Вкладка 3: Комната Watch Together -->
+      <section id="tab-room" class="tab-view">
+        <div id="room-lobby" class="card">
+          <h2>Совместный просмотр</h2>
+          <p class="muted">Создайте комнату и отправьте ссылку другу в Telegram — он подключится без установки приложений.</p>
+          <button id="btn-create-room" class="btn-primary full-width">Создать новую комнату</button>
+          <div class="divider">или войти по коду</div>
+          <div class="join-row">
+            <input type="text" id="input-room-code" placeholder="КОД (8 символов)" maxlength="10" />
+            <button id="btn-join-room" class="btn-accent">Войти</button>
+          </div>
+        </div>
+
+        <div id="room-active-panel" class="hidden">
+          <div class="card">
+            <div class="row-between">
+              <h3>Участники комнаты</h3>
+              <label class="toggle-label">
+                <input type="checkbox" id="chk-guests-control" />
+                <span>Гости могут управлять</span>
+              </label>
+            </div>
+            <div id="members-list" class="members-list"></div>
+          </div>
+
+          <div class="card chat-card">
+            <h3>Чат комнаты</h3>
+            <div id="chat-messages" class="chat-messages"></div>
+            <form id="chat-form" class="chat-form">
+              <input type="text" id="chat-input" placeholder="Сообщение..." maxlength="300" autocomplete="off" />
+              <button type="submit">➤</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Вкладка 4: Профиль AniXart и Настройки -->
+      <section id="tab-profile" class="tab-view">
+        <div id="auth-guest" class="card">
+          <h2>Аккаунт AniXart</h2>
+          <p class="muted">Войдите, чтобы загрузить свои закладки и автоматически отмечать просмотренные серии в статистике AniXart. Данные хранятся только на вашем устройстве.</p>
+          <form id="login-form" class="stack">
+            <input type="text" id="login-user" placeholder="Логин или Email" required />
+            <input type="password" id="login-pass" placeholder="Пароль" required />
+            <button type="submit" class="btn-primary">Войти в AniXart</button>
+          </form>
+          <div id="login-error" class="error-text"></div>
+        </div>
+
+        <div id="auth-logged" class="card hidden">
+          <div class="profile-row">
+            <img id="profile-avatar" src="" alt="" class="avatar" />
+            <div>
+              <h3 id="profile-name">Пользователь</h3>
+              <span class="badge-ok">Синхронизация с AniXart активна</span>
+            </div>
+          </div>
+          <button id="btn-logout" class="btn-danger full-width" style="margin-top: 12px;">Выйти из аккаунта</button>
+        </div>
+
+        <div class="card" style="margin-top: 12px;">
+          <h3>Сервер синхронизации</h3>
+          <p class="muted">По умолчанию используется ваш облачный сервер на Render. Можно указать адрес туннеля ПК.</p>
+          <input type="text" id="input-server-url" value="https://anix-sync-server.onrender.com" />
+          <button id="btn-save-server" class="btn-sm" style="margin-top: 8px;">Сохранить адрес</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Нижняя навигация в стиле Android / AniXart -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="tab-home">
+        <span class="nav-icon">🎬</span>
+        <span>Аниме</span>
+      </button>
+      <button class="nav-btn" data-tab="tab-room">
+        <span class="nav-icon">👥</span>
+        <span>Комната</span>
+      </button>
+      <button class="nav-btn" data-tab="tab-profile">
+        <span class="nav-icon">👤</span>
+        <span>Профиль</span>
+      </button>
+    </nav>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
