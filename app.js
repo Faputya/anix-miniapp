@@ -115,14 +115,16 @@
     }
   });
 
-  async function loadCatalog(mode = 'popular', queryText = '') {
+    async function loadCatalog(mode = 'popular', queryText = '') {
     $('loader').classList.remove('hidden');
     $('anime-grid').innerHTML = '';
     try {
       let data;
+      const baseProxy = `${state.serverUrl.replace(/\/$/, '')}/proxy?url=`;
+
       if (mode === 'search' && queryText) {
-        const proxyUrl = `${state.serverUrl.replace(/\/$/, '')}/proxy?url=${encodeURIComponent(`${ANIX_HOST}/search/releases/0${state.token ? '?token=' + state.token : ''}`)}`;
-        const r = await fetch(proxyUrl, {
+        const target = `${ANIX_HOST}/search/releases/0${state.token ? '?token=' + state.token : ''}`;
+        const r = await fetch(baseProxy + encodeURIComponent(target), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-anix-ua': ANIX_UA },
           body: JSON.stringify({ query: queryText, searchBy: 0 })
@@ -131,17 +133,43 @@
       } else if (mode === 'bookmarks' && state.profile) {
         data = await anixFetch(`/profile/list/${state.profile.id}/1/0`, { query: { sort: 1 } });
       } else {
-        const status = mode === 'ongoing' ? 2 : null;
-        const proxyUrl = `${state.serverUrl.replace(/\/$/, '')}/proxy?url=${encodeURIComponent(`${ANIX_HOST}/filter/0${state.token ? '?token=' + state.token : ''}`)}`;
-        const r = await fetch(proxyUrl, {
+        const target = `${ANIX_HOST}/filter/0${state.token ? '?token=' + state.token : ''}`;
+        const filterBody = {
+          country: null,
+          season: null,
+          sort: 1,
+          studio: null,
+          age_ratings: [],
+          category_id: null,
+          episodes_from: null,
+          episodes_to: null,
+          episode_duration_from: null,
+          episode_duration_to: null,
+          genres: [],
+          profile_list_exclusions: [],
+          status_id: mode === 'ongoing' ? 2 : null,
+          types: [],
+          year_from: null,
+          year_to: null,
+          is_genres_exclude_mode_enabled: false
+        };
+        const r = await fetch(baseProxy + encodeURIComponent(target), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-anix-ua': ANIX_UA },
-          body: JSON.stringify({ sort: 1, status_id: status })
+          body: JSON.stringify(filterBody)
         });
         data = await r.json();
       }
 
+      if (data?.error) {
+        throw new Error('Прокси: ' + data.error);
+      }
+
       const list = data?.content || [];
+      if (!list.length) {
+        $('anime-grid').innerHTML = `<p class="muted">Список пуст (код ответа API: ${data?.code ?? 'нет'})</p>`;
+      }
+
       list.forEach(anime => {
         const card = document.createElement('div');
         card.className = 'anime-card';
@@ -156,11 +184,12 @@
         $('anime-grid').appendChild(card);
       });
     } catch (e) {
-      $('anime-grid').innerHTML = '<p class="muted">Не удалось загрузить каталог. Сервер просыпается, обновите через 15 сек.</p>';
+      $('anime-grid').innerHTML = `<p class="muted">Ошибка: ${e.message}. Если сервер Render спал, подождите 30 сек и нажмите «Популярное» ещё раз.</p>`;
     } finally {
       $('loader').classList.add('hidden');
     }
   }
+
 
   document.querySelectorAll('.chip').forEach(chip => {
     chip.addEventListener('click', () => {
