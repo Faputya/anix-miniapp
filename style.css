@@ -1,0 +1,135 @@
+:root {
+  --bg: #111114;
+  --card: #1b1b20;
+  --card-hover: #25252c;
+  --text: #f2f2f5;
+  --muted: #8e8e98;
+  --accent: #e53935;
+  --accent-hover: #f44336;
+  --border: rgba(255, 255, 255, 0.08);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', Roboto, sans-serif;
+  font-size: 14px;
+  overflow-x: hidden;
+  padding-bottom: calc(68px + var(--safe-bottom));
+}
+
+.hidden { display: none !important; }
+.muted { color: var(--muted); font-size: 13px; line-height: 1.4; margin-bottom: 12px; }
+.full-width { width: 100%; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+
+/* Верхняя плашка комнаты */
+.room-bar {
+  position: sticky; top: 0; z-index: 50;
+  background: #1f1416; border-bottom: 1px solid rgba(229, 57, 53, 0.3);
+  padding: 8px 12px; display: flex; justify-content: space-between; align-items: center;
+}
+.room-info { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.room-dot { width: 8px; height: 8px; border-radius: 50%; background: #4caf50; }
+.room-dot.offline { background: #ff9800; }
+.room-count { background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+.room-actions { display: flex; gap: 6px; }
+
+/* Вкладки */
+.tab-view { display: none; padding: 12px; }
+.tab-view.active { display: block; }
+
+/* Поиск и чипы */
+.search-box { display: flex; gap: 8px; margin-bottom: 10px; }
+input, select {
+  background: var(--card); color: var(--text); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 12px; font-size: 14px; width: 100%; outline: none;
+}
+input:focus, select:focus { border-color: var(--accent); }
+button {
+  background: var(--card); color: var(--text); border: none; border-radius: 10px;
+  padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.btn-primary, .btn-accent, #btn-search { background: var(--accent); color: #fff; }
+.btn-danger { background: rgba(244, 67, 54, 0.15); color: #ff6b6b; }
+.btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+.chip { padding: 6px 12px; border-radius: 20px; font-size: 13px; white-space: nowrap; background: var(--card); }
+.chip.active { background: var(--accent); color: #fff; }
+
+/* Сетка аниме */
+.anime-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.anime-card {
+  background: var(--card); border-radius: 12px; overflow: hidden;
+  display: flex; flex-direction: column; cursor: pointer;
+}
+.anime-card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: #222; }
+.anime-card-body { padding: 8px; }
+.anime-title {
+  font-weight: 600; font-size: 13px; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.anime-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* Страница релиза и плеер */
+.back-btn { margin-bottom: 10px; padding: 8px 12px; font-size: 13px; }
+.player-wrapper { margin-bottom: 12px; background: #000; border-radius: 12px; overflow: hidden; }
+.video-container { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; }
+video, iframe { width: 100%; height: 100%; display: block; }
+.player-meta { padding: 10px; background: var(--card); }
+.now-playing { font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.quality-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.q-btn { padding: 4px 8px; font-size: 11px; border-radius: 6px; background: #2a2a32; }
+.q-btn.active { background: var(--accent); }
+
+.release-header { display: flex; gap: 12px; margin-bottom: 12px; background: var(--card); padding: 10px; border-radius: 12px; }
+.release-header img { width: 90px; height: 130px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+.release-desc { font-size: 12px; color: var(--muted); margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+.selectors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.episodes-list { display: flex; flex-direction: column; gap: 6px; }
+.ep-item {
+  background: var(--card); padding: 12px; border-radius: 10px;
+  display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+}
+.ep-item.active { border: 1px solid var(--accent); background: #26181a; }
+.ep-watched { color: #4caf50; font-size: 12px; font-weight: 600; }
+
+/* Карточки, Комната, Чат */
+.card { background: var(--card); padding: 14px; border-radius: 14px; margin-bottom: 12px; }
+.card h2, .card h3 { margin-bottom: 8px; font-size: 16px; }
+.divider { text-align: center; color: var(--muted); margin: 12px 0; font-size: 12px; }
+.join-row { display: flex; gap: 8px; }
+.members-list { display: flex; flex-direction: column; gap: 6px; }
+.member-item { display: flex; justify-content: space-between; padding: 6px 8px; background: var(--bg); border-radius: 8px; font-size: 13px; }
+.chat-messages { height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; padding: 8px; background: var(--bg); border-radius: 10px; }
+.chat-msg { font-size: 13px; line-height: 1.3; }
+.chat-msg strong { color: #ff7b72; }
+.chat-form { display: flex; gap: 8px; }
+.chat-form button { background: var(--accent); padding: 0 16px; }
+
+.profile-row { display: flex; align-items: center; gap: 12px; }
+.avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: #333; }
+.badge-ok { color: #4caf50; font-size: 12px; }
+.error-text { color: #ff6b6b; font-size: 12px; margin-top: 8px; }
+.toggle-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.toggle-label input { width: auto; }
+.loader { text-align: center; padding: 20px; color: var(--muted); }
+
+/* Нижняя панель навигации */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+  background: #16161a; border-top: 1px solid var(--border);
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  padding: 6px 0 calc(6px + var(--safe-bottom));
+}
+.nav-btn {
+  background: transparent; color: var(--muted); display: flex; flex-direction: column;
+  align-items: center; gap: 2px; padding: 4px; font-size: 11px; border-radius: 0;
+}
+.nav-btn.active { color: var(--accent); }
+.nav-icon { font-size: 18px; }
