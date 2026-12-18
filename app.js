@@ -7,12 +7,12 @@
     tg.expand();
   }
 
-  const BOT_LINK = 'https://t.me';
-  const ANIX_HOST = 'https://anixsekai.com';
+  const BOT_LINK = 'https://t.me/AnixTogetherBot/Anixart_watching_together';
+  const ANIX_HOST = 'https://api-s.anixsekai.com';
   const ANIX_UA = 'AniXartApp/9.0 (Android 14; Mobile)';
 
   const state = {
-    serverUrl: localStorage.getItem('anix_server_url') || 'https://onrender.com',
+    serverUrl: localStorage.getItem('anix_server_url') || ('https://anix-sync-server.onrender.com'),
     token: localStorage.getItem('anix_token') || null,
     profile: JSON.parse(localStorage.getItem('anix_profile') || 'null'),
     cid: localStorage.getItem('anix_cid') || ('tg_' + Math.random().toString(36).slice(2, 14) + Date.now().toString(36)),
